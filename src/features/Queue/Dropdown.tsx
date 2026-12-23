@@ -1,133 +1,91 @@
-import './Queue.css';
-import { setStore, t, addToQueue, queueStore } from "@lib/stores";
-import { config, setConfig } from "@lib/utils";
-import { setQueueStore, groupQueueByAuthor } from "@lib/stores/queue";
+import "./Queue.css";
+import {
+  store,
+  setStore,
+  setConfig,
+  t,
+  addToQueue,
+  groupQueueByAuthor,
+} from "@stores";
 
 export default function Dropdown() {
   return (
     <details>
-      <summary><i
-        aria-label="More Options"
-        class="ri-more-2-fill"
-      ></i></summary>
-      <ul class="queuetools" onclick={(e) => e.stopPropagation()}>
-
+      <summary>
+        <i aria-label="More Options" class="ri-more-2-fill"></i>
+      </summary>
+      <ul class="queuetools" onClick={(e) => e.stopPropagation()}>
         <li
-          classList={{ on: config.persistentShuffle }}
-          onclick={(e) => {
-            setConfig('persistentShuffle', !config.persistentShuffle);
-            (e.currentTarget as HTMLElement).classList.toggle('on');
+          class={{ on: store.config.persistentShuffle }}
+          onClick={() => {
+            setConfig("persistentShuffle", !store.config.persistentShuffle);
           }}
         >
-          {t('queue_persistent_shuffle')}
+          {t("queue_persistent_shuffle")}
         </li>
 
         <li
-          classList={{ on: config.manualOrdering }}
-          onclick={(e) => {
-            setConfig('manualOrdering', !config.manualOrdering);
-            setStore('snackbar', t('queue_reload_notification'));
-            (e.currentTarget as HTMLElement).classList.toggle('on');
-          }}
-        >
-          {t('queue_manual_ordering')}
-        </li>
-
-        <li
-          classList={{ on: Boolean(config.durationFilter) }}
-          onclick={(e) => {
-            const val = config.durationFilter ? '' : prompt('Enter duration limit (e.g. 10:00)', '10:00');
+          class={{ on: Boolean(store.config.durationFilter) }}
+          onClick={() => {
+            const val = store.config.durationFilter
+              ? ""
+              : prompt("Enter duration limit (e.g. 10:00)", "10:00");
             if (val !== null) {
-              setConfig('durationFilter', val);
-              addToQueue(queueStore.list, { replace: true });
-              (e.currentTarget as HTMLElement).classList.toggle('on', Boolean(val));
+              setConfig("durationFilter", val);
+              addToQueue(store.queue.list, { replace: true });
             }
           }}
         >
-          {t('queue_duration_filter')}
+          {t("queue_duration_filter")}
         </li>
 
         <li
-          classList={{ on: config.allowDuplicates }}
-          onclick={(e) => {
-            const allowDuplicates = !config.allowDuplicates;
-            setConfig('allowDuplicates', allowDuplicates);
-            (e.currentTarget as HTMLElement).classList.toggle('on');
+          class={{ on: store.config.similarContent }}
+          onClick={() => {
+            setConfig("similarContent", !store.config.similarContent);
+            setStore((s) => {
+              s.snackbar = t("queue_change_notification");
+            });
+          }}
+        >
+          {t("queue_similar_content")}
+        </li>
 
-            if (!allowDuplicates) {
-              setQueueStore('list', (list) => {
-                const uniqueIds = new Set<string>();
-                return list.filter(item => {
-                  if (uniqueIds.has(item.id)) {
-                    return false;
-                  } else {
-                    uniqueIds.add(item.id);
-                    return true;
-                  }
-                });
+        <li
+          class={{ on: store.config.contextualFill }}
+          onClick={() => {
+            setConfig("contextualFill", !store.config.contextualFill);
+          }}
+        >
+          {t("queue_contextual_fill")}
+        </li>
+
+        <li
+          class={{ on: store.config.authorGrouping }}
+          onClick={() => {
+            const authorGrouping = !store.config.authorGrouping;
+            setConfig("authorGrouping", authorGrouping);
+            if (authorGrouping) {
+              setStore((s) => {
+                s.queue.list = groupQueueByAuthor(s.queue.list);
               });
             }
           }}
         >
-          {t('queue_allow_duplicates')}
+          {t("queue_author_grouping")}
         </li>
 
         <li
-          classList={{ on: config.similarContent }}
-          onclick={(e) => {
-            setConfig('similarContent', !config.similarContent);
-            setStore('snackbar', t('queue_change_notification'));
-            (e.currentTarget as HTMLElement).classList.toggle('on');
+          onClick={() => {
+            setStore((s) => {
+              s.queue.list = [];
+              s.queue.history = [];
+            });
           }}
         >
-          {t('queue_similar_content')}
+          {t("queue_clear")}
         </li>
-
-        <li
-          classList={{ on: config.contextualFill }}
-          onclick={(e) => {
-            setConfig('contextualFill', !config.contextualFill);
-            (e.currentTarget as HTMLElement).classList.toggle('on');
-          }}
-        >
-          {t('queue_contextual_fill')}
-        </li>
-
-        <li
-          classList={{ on: config.queuePrefetch }}
-          onclick={(e) => {
-            setConfig('queuePrefetch', !config.queuePrefetch);
-            (e.currentTarget as HTMLElement).classList.toggle('on');
-          }}
-        >
-          {t('queue_prefetch')}
-        </li>
-
-        <li
-          classList={{ on: config.authorGrouping }}
-          onclick={(e) => {
-            const authorGrouping = !config.authorGrouping;
-            setConfig('authorGrouping', authorGrouping);
-            (e.currentTarget as HTMLElement).classList.toggle('on');
-            if (authorGrouping) {
-              setQueueStore('list', (list) => groupQueueByAuthor(list));
-            }
-          }}
-        >
-          {t('queue_author_grouping')}
-        </li>
-
-        <li onclick={
-          () => {
-            setQueueStore('list', [])
-          }
-        }>
-          {t('queue_clear')}
-        </li >
-
-
       </ul>
     </details>
   );
 }
-
