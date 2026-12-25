@@ -1,47 +1,52 @@
-import { config, hostResolver } from '@lib/utils';
-import './ListItem.css';
-import { Show, createSignal } from 'solid-js';
-import { getList, setListStore } from '@lib/stores';
+import { hostResolver, generateImageUrl } from "@utils";
+import { store, setStore, getList } from "@stores";
+import "./ListItem.css";
+import { Show, createSignal } from "solid-js";
 
-export default function(data: {
-  title: string,
-  stats: string,
-  thumbnail: string,
-  uploaderData: string,
-  url: string,
-}) {
-
-  const [getThumbnail, setThumbnail] = createSignal(data.thumbnail);
+export default function (data: YTListItem) {
+  const [getThumbnail, setThumbnail] = createSignal(
+    generateImageUrl(data.img, "", data.type === "album"),
+  );
   let img!: HTMLImageElement;
 
   function unravel() {
-    img.parentElement!.classList.remove('ravel');
+    img.parentElement!.classList.remove("ravel");
   }
   function handleError() {
+    const src = getThumbnail();
+    if (src.includes("vi_webp")) {
+      setThumbnail(src.replace(".webp", ".jpg").replace("vi_webp", "vi"));
+      return;
+    }
     unravel();
-    setThumbnail('/logo192.png');
+    setThumbnail("/logo192.png");
   }
+
+  const url = `/${data.type}/${data.id}`;
+  const uploaderData = (data as YTPlaylistItem | YTAlbumItem).author || "";
+  const stats =
+    (data as YTChannelItem | YTArtistItem).subscribers ||
+    (data as YTChannelItem | YTPlaylistItem).videoCount ||
+    (data as YTAlbumItem).year ||
+    "";
 
   return (
     <a
-      class={'listItem ' + (config.loadImage ? 'ravel' : '')}
-      href={hostResolver(data.url)}
-      onclick={(e) => {
+      class={
+        "listItem card card--interactive " +
+        (data.class ? `${data.class} ` : "") +
+        (store.config.loadImage ? "ravel" : "")
+      }
+      href={hostResolver(url)}
+      onClick={(e) => {
         e.preventDefault();
-        setListStore('thumbnail', data.thumbnail);
-
-
-        if (data.url.startsWith('/channel'))
-          getList(data.url.slice(9), 'channel');
-        else if (data.url.includes('MPREb'))
-          getList(data.url.split('/').pop()!, 'album')
-        else if (data.url.startsWith('/playlist')) {
-          getList(data.url.slice(10), 'playlist')
-        }
-        else getList(data.url.slice(8), 'artist');
+        setStore((s) => {
+          s.list.img = data.img;
+        });
+        getList(data.id, data.type);
       }}
     >
-      <Show when={config.loadImage}>
+      <Show when={store.config.loadImage}>
         <img
           ref={img}
           src={getThumbnail()}
@@ -50,10 +55,12 @@ export default function(data: {
         />
       </Show>
       <div>
-        <p class="title">{data.title}</p>
-        <p class="uData">{data.uploaderData}</p>
-        <p class="stats">{data.stats}</p>
+        <p class="title truncate" title={data.name}>
+          {data.name}
+        </p>
+        <p class="uData truncate">{uploaderData}</p>
+        <p class="stats truncate">{stats}</p>
       </div>
-    </a >
+    </a>
   );
 }
