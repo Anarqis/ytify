@@ -1,16 +1,265 @@
 /* @refresh reload */
 
-import { render } from 'solid-js/web';
-import { updateLang } from './lib/stores/i18n';
-import App from './features';
-import { themer } from './lib/utils';
+import { lazy, onSettled, createSignal, Show, Switch, Match } from "solid-js";
+import { render } from "@solidjs/web";
+import { syncLibrary } from "@modules/library";
+import { themer } from "@modules/theme";
+import {
+  updateLang,
+  setStore,
+  store,
+  playNext,
+  playPrev,
+  stepVolume,
+  toggleMute,
+  params,
+} from "@stores";
+import { handleNavClick } from "@components/HeaderNav";
+import NavBar from "@components/NavBar";
+import "./styles/global.css";
 
-updateLang().then(() => {
+const boot = () => {
   themer();
+  render(() => <App />, document.body);
+};
 
-  render(() => (
-    <App />
-  ), document.body);
-});
+updateLang().then(boot, boot);
 
+const views = {
+  search: lazy(() => import("@features/Search")),
+  library: lazy(() => import("@features/Library")),
+  list: lazy(() => import("@features/List")),
+  queue: lazy(() => import("@features/Queue")),
+  player: lazy(() => import("@features/Player")),
+  settings: lazy(() => import("@features/Settings")),
+};
 
+const MiniPlayer = lazy(() => import("@components/MiniPlayer"));
+const ActionsMenu = lazy(() => import("@components/ActionsMenu"));
+const SnackBar = lazy(() => import("@components/SnackBar"));
+
+export default function App() {
+  const [isPortrait, setIsPortrait] = createSignal(
+    typeof window !== "undefined"
+      ? window.matchMedia("(orientation: portrait)").matches
+      : false,
+  );
+
+  let mainRef!: HTMLElement;
+  let leftPanelRef!: HTMLDivElement;
+  let rightPanelRef!: HTMLDivElement;
+
+  onSettled(() => {
+    if ("launchQueue" in window) {
+      (window as any).launchQueue.setConsumer(() => {});
+    }
+
+    const mql = window.matchMedia("(orientation: portrait)");
+    const updateOrientation = (e: MediaQueryListEvent) =>
+      setIsPortrait(e.matches);
+    mql.addEventListener("change", updateOrientation);
+
+    let scrollTimeout: number;
+    const checkScrollCompletion = () => {
+      if (!mql.matches || !mainRef) return;
+      const scrollLeft = mainRef.scrollLeft;
+      const maxScroll = mainRef.scrollWidth - mainRef.clientWidth;
+
+      // Fully scrolled to right panel (within 5px tolerance)
+      if (maxScroll > 0 && scrollLeft >= maxScroll - 5) {
+        if (store.nav.player.state) {
+          setStore((s) => {
+            s.nav.player.state = false;
+          });
+        }
+      }
+      // Fully scrolled to left panel (player)
+      else if (scrollLeft <= 5) {
+        if (!store.nav.player.state) {
+          setStore((s) => {
+            s.nav.player.state = true;
+          });
+        }
+      }
+    };
+
+    const onScroll = () => {
+      if (!mql.matches || !mainRef) return;
+      clearTimeout(scrollTimeout);
+      scrollTimeout = window.setTimeout(checkScrollCompletion, 60);
+    };
+
+    mainRef?.addEventListener("scroll", onScroll, { passive: true });
+    mainRef?.addEventListener("scrollend", checkScrollCompletion, {
+      passive: true,
+    });
+
+    const focusSearchInput = (attempt = 0) => {
+      const searchInput =
+        document.querySelector<HTMLInputElement>(".superInput");
+      if (searchInput) searchInput.focus();
+      else if (attempt < 10)
+        requestAnimationFrame(() => focusSearchInput(attempt + 1));
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT" ||
+        target?.isContentEditable ||
+        document.querySelector("dialog[open]")
+      ) {
+        return;
+      }
+
+      if (e.key === " " || e.code === "Space") {
+        e.preventDefault();
+        if (store.player.audio.paused) {
+          store.player.audio.play().catch(() => {});
+        } else {
+          store.player.audio.pause();
+        }
+      } else if (e.key === "ArrowLeft" && !e.shiftKey) {
+        e.preventDefault();
+        store.player.audio.currentTime = Math.max(
+          0,
+          store.player.audio.currentTime - 5,
+        );
+      } else if (e.key === "ArrowRight" && !e.shiftKey) {
+        e.preventDefault();
+        store.player.audio.currentTime = Math.min(
+          store.player.fullDuration || Infinity,
+          store.player.audio.currentTime + 5,
+        );
+      } else if (
+        (e.shiftKey && e.key === "ArrowRight") ||
+        (e.shiftKey && (e.key === "N" || e.key === "n")) ||
+        e.key === "]"
+      ) {
+        e.preventDefault();
+        playNext();
+      } else if (
+        (e.shiftKey && e.key === "ArrowLeft") ||
+        (e.shiftKey && (e.key === "P" || e.key === "p")) ||
+        e.key === "["
+      ) {
+        e.preventDefault();
+        playPrev();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        stepVolume(1);
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        stepVolume(-1);
+      } else if (e.key === "m" || e.key === "M") {
+        e.preventDefault();
+        toggleMute();
+      } else if (e.key === "1") {
+        e.preventDefault();
+        handleNavClick("queue");
+      } else if (e.key === "2") {
+        e.preventDefault();
+        handleNavClick("search");
+      } else if (e.key === "3") {
+        e.preventDefault();
+        handleNavClick("library");
+      } else if (e.key === "/") {
+        e.preventDefault();
+        handleNavClick("search");
+        focusSearchInput();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+
+    void (async () => {
+      await import("@modules/start.ts").then((mod) => mod.default());
+
+      if (params.has("s")) {
+        setStore((s) => {
+          s.nav.player.state = true;
+        });
+        leftPanelRef?.scrollIntoView({ behavior: "instant" });
+      } else {
+        setStore((s) => {
+          s.nav.player.state = false;
+        });
+        rightPanelRef?.scrollIntoView({ behavior: "instant" });
+      }
+
+      setStore((s) => {
+        s.syncState = "synced";
+      });
+      syncLibrary("init");
+    })();
+
+    return () => {
+      mql.removeEventListener("change", updateOrientation);
+      clearTimeout(scrollTimeout);
+      mainRef?.removeEventListener("scroll", onScroll);
+      mainRef?.removeEventListener("scrollend", checkScrollCompletion);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  });
+
+  return (
+    <>
+      <main
+        ref={mainRef}
+        class={{
+          "player-closed": isPortrait() && !store.nav.player.state,
+        }}
+      >
+        <div class="left-panel" ref={leftPanelRef}>
+          <views.player />
+        </div>
+        <div class="right-panel" ref={rightPanelRef}>
+          <div class="right-panel-content">
+            <Switch fallback={<views.search />}>
+              <Match when={store.nav.active === "queue"}>
+                <views.queue />
+              </Match>
+              <Match when={store.nav.active === "list"}>
+                <views.list />
+              </Match>
+              <Match when={store.nav.active === "settings"}>
+                <views.settings />
+              </Match>
+              <Match when={store.nav.active === "library"}>
+                <views.library />
+              </Match>
+            </Switch>
+          </div>
+
+          <Show when={isPortrait()}>
+            <Show
+              when={
+                !store.nav.player.state &&
+                (store.player.playbackState !== "none" ||
+                  Boolean(store.player.stream.id))
+              }
+            >
+              <MiniPlayer />
+            </Show>
+            <Show
+              when={
+                store.nav.active !== "list" && store.nav.active !== "settings"
+              }
+            >
+              <NavBar />
+            </Show>
+          </Show>
+        </div>
+      </main>
+
+      <Show when={store.actionsMenu?.id}>
+        <ActionsMenu />
+      </Show>
+      <Show when={store.snackbar}>
+        <SnackBar />
+      </Show>
+    </>
+  );
+}

@@ -1,0 +1,61 @@
+import { store, setStore } from "@stores";
+import { streamCache } from "./audioCache";
+
+export default function (
+  audio: HTMLAudioElement | HTMLVideoElement,
+  prefetch = "",
+) {
+  audio.pause();
+  const { proxy } = store.player;
+
+  if (!audio.src || audio.src === location.href) return;
+
+  const url = new URL(audio.src);
+  const isFallback = audio.src.endsWith("&fallback");
+  const isAlreadyProxy =
+    url.origin === proxy || audio.dataset.retried === "true";
+
+  const id = prefetch || store.player.stream.id;
+
+  if (isFallback) {
+    if (!store.player.isWatching && !prefetch) {
+      setStore((s) => {
+        s.snackbar = "Error 403 : Unauthenticated Stream";
+      });
+      setStore((s) => {
+        s.player.playbackState = "none";
+      });
+    }
+    streamCache.remove(id);
+    return;
+  }
+
+  if (!proxy || isAlreadyProxy) {
+    if (!prefetch) {
+      setStore((s) => {
+        s.player.playbackState = "none";
+        s.player.status = "Streaming Failed EA";
+      });
+      setStore((s) => {
+        s.snackbar = "Streaming Failed EA";
+      });
+      console.log(audio.src);
+    }
+    streamCache.remove(id);
+    return;
+  }
+
+  console.log("ErrorHandler: Switching to proxy " + proxy);
+  const newSrc = audio.src.replace(url.origin, proxy);
+
+  if (newSrc !== audio.src) {
+    audio.dataset.retried = "true";
+    audio.src = newSrc;
+  } else if (!prefetch) {
+    setStore((s) => {
+      s.player.playbackState = "none";
+      s.player.status = "Streaming Failed EB";
+    });
+    streamCache.remove(id);
+  }
+}
