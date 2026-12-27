@@ -1,17 +1,22 @@
+<<<<<<< HEAD
 import { createSignal, onMount, Show } from "solid-js";
 import { setConfig } from "@lib/utils/config";
 import { setStore, t } from "@lib/stores";
 import { signInWithGoogle } from "@lib/modules/googleAuth";
 import './Login.css';
+=======
+import { setConfig, store, setStore, t } from "@stores";
+import { createSignal, onSettled, Show } from "solid-js";
+>>>>>>> upstream/main
 
-export default function() {
+export default function Login() {
   const [email, setEmail] = createSignal("");
   const [pw, setPw] = createSignal("");
   const [loading, setLoading] = createSignal(false);
   const [showEmailForm, setShowEmailForm] = createSignal(false);
   let dialogRef!: HTMLDialogElement;
 
-  onMount(() => {
+  onSettled(() => {
     dialogRef.showModal();
   });
 
@@ -49,17 +54,11 @@ export default function() {
   // Email/Password Handler
   const handleSubmit = (e: Event) => {
     e.preventDefault();
-    if (loading()) return;
-    if (!email() || !pw()) return;
-
     setLoading(true);
-    setStore("snackbar", t("login_verifying"));
 
-    fetch("/hash", {
+    fetch(`${store.api}/syncHash`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: email(), password: pw() }),
     })
       .then(async (res) => {
@@ -70,19 +69,42 @@ export default function() {
         return res.text();
       })
       .then((hash) => {
+<<<<<<< HEAD
         setConfig("dbsync", hash);
         localStorage.setItem('sync_email', email());
         localStorage.setItem('sync_provider', 'email');
         setStore("snackbar", t("login_syncing"));
+=======
+        setStore((s) => {
+          s.snackbar = t("login_syncing");
+        });
+>>>>>>> upstream/main
 
-        import("@lib/modules/cloudSync").then(({ runSync }) => {
+        import("@modules/cloudSync").then(({ runSync }) => {
           runSync(hash)
             .then((result) => {
-              setStore("snackbar", result.message);
+              setStore((s) => {
+                s.snackbar = result.message;
+              });
               if (result.success) {
+                setConfig("dbsync", hash);
                 dialogRef.close();
                 dialogRef.remove();
+              } else if (
+                result.message.toLowerCase().includes("quota") ||
+                result.message.includes("429") ||
+                result.message.includes("503")
+              ) {
+                // Credentials verified via syncHash; preserve login even if backend quota is temporarily busy
+                setConfig("dbsync", hash);
+                dialogRef.close();
+                dialogRef.remove();
+              } else {
+                setConfig("dbsync", "");
               }
+            })
+            .catch(() => {
+              setConfig("dbsync", "");
             })
             .finally(() => {
               setLoading(false);
@@ -90,7 +112,9 @@ export default function() {
         });
       })
       .catch((error) => {
-        setStore("snackbar", t("login_auth_failed") + error.message);
+        setStore((s) => {
+          s.snackbar = t("login_auth_failed") + error.message;
+        });
         setLoading(false);
       });
   };
@@ -101,6 +125,7 @@ export default function() {
   };
 
   return (
+<<<<<<< HEAD
     <dialog ref={dialogRef} class="displayer auth-dialog">
       <div class="auth-container">
         {/* Header */}
@@ -118,6 +143,40 @@ export default function() {
             type="button"
             class="google-signin-btn"
             onclick={handleGoogleSignIn}
+=======
+    <dialog ref={dialogRef} class="displayer">
+      <form onSubmit={handleSubmit}>
+        <h4>{t("login_title")}</h4>
+        <input
+          onInput={(e) => setEmail(e.target.value)}
+          type="email"
+          placeholder={t("login_email_placeholder")}
+          required
+          autofocus
+          disabled={loading()}
+        />
+        <input
+          onInput={(e) => setPw(e.target.value)}
+          type="password"
+          placeholder={t("login_pw_placeholder")}
+          required
+          disabled={!email() || loading()}
+        />
+        <span>
+          <Show when={email() && pw()}>
+            <button type="submit" disabled={loading()}>
+              {loading() ? t("login_syncing_btn") : t("login_enable_sync")}
+            </button>
+          </Show>
+          <button
+            type="button"
+            onClick={() => {
+              dialogRef.close();
+              dialogRef.remove();
+            }}
+            class="ri-close-large-line"
+            aria-label={t("login_cancel")}
+>>>>>>> upstream/main
             disabled={loading()}
           >
             <svg viewBox="0 0 24 24" width="20" height="20">
