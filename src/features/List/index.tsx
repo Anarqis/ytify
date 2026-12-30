@@ -1,202 +1,422 @@
-import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import './List.css';
-import Sortable, { type SortableEvent } from 'sortablejs';
-import { addToQueue, listStore, resetList, setListStore, setNavStore, t } from '@lib/stores';
-import { fetchCollection, metaUpdater, removeFromCollection, saveCollection } from '@lib/utils/library';
-import { setConfig, config } from '@lib/utils/config';
-import { generateImageUrl, getThumbIdFromLink } from '@lib/utils';
-import Dropdown from './Dropdown';
-import Results from './Results';
-import CollectionSelector from '@components/ActionsMenu/CollectionSelector';
-import ListItem from '@components/ListItem'; // Added import
+import { createSignal, onSettled, Show, onCleanup, lazy } from "solid-js";
+import "./List.css";
+import {
+  store,
+  setStore,
+  addToQueue,
+  resetList,
+  t,
+  openSubView,
+  setConfig,
+  setDrawer,
+} from "@stores";
+import {
+  generateImageUrl,
+  sortCollection,
+  normalizeText,
+  type SortBy,
+} from "@utils";
+import {
+  DISCOVERY_COLLECTION,
+  fetchCollection,
+  removeFromCollection,
+  getCollectionItems,
+} from "@modules/library";
+import Dropdown from "./Dropdown";
+import Results from "./Results";
+import CollectionSelector from "@components/ActionsMenu/CollectionSelector";
+import Carousel from "@components/Carousel";
+import ListItem from "@components/ListItem";
+import HeaderNav from "@components/HeaderNav";
 
-type SortOrder = 'modified' | 'name' | 'artist' | 'duration';
+// Favorites-only shelf: keep its ranking/cache/enrichment code out of every
+// other collection's chunk.
+const ArtistCarousel = lazy(() => import("./ArtistCarousel"));
 
-export default function() {
+export default function () {
   let listSection!: HTMLElement;
-  let sortableRef: Sortable | undefined;
 
   const [markMode, setMarkMode] = createSignal(false);
+  const [isSearching, setIsSearching] = createSignal(false);
   const [markList, setMarkList] = createSignal<string[]>([]);
-  const [showStreamsNumber, setShowStreamsNumber] = createSignal(false);
-  const [showSortMenu, setShowSortMenu] = createSignal(false);
-  const [localSortOrder, setLocalSortOrder] = createSignal<SortOrder>(config.sortOrder);
+  const [localSortBy, setLocalSortBy] = createSignal<SortBy>(
+    store.config.sortBy,
+  );
+  const [localSortOrder, setLocalSortOrder] = createSignal<"asc" | "desc">(
+    store.config.sortOrder,
+  );
+  const [showSortable, setShowSortable] = createSignal(false);
+  const [searchQuery, setSearchQuery] = createSignal("");
 
-  function initSortable() {
-    const listContainer = document.querySelector('.listContainer') as HTMLDivElement;
-    sortableRef = new Sortable(listContainer, {
-      handle: '.ri-draggable',
-      onUpdate(e: SortableEvent) {
-        if (e.oldIndex == null || e.newIndex == null) return;
+  const isAlbum = () =>
+    store.list.type === "album" ||
+    store.list.id.startsWith("MPREb") ||
+    store.list.id.startsWith("OLAK5uy");
 
-        setListStore('list', (currentList) => {
-          const newList = [...currentList];
-          const [removedItem] = newList.splice(e.oldIndex!, 1);
-          newList.splice(e.newIndex!, 0, removedItem);
+  const getSourceItems = () => {
+    let source =
+      store.list.type === "collection" && !store.list.isShared
+        ? getCollectionItems(store.list.id)
+        : (store.list.list as TrackItem[]);
 
-          const collection = listStore.id;
-          const dataArray = newList.map(item => item.id);
-          saveCollection(collection, dataArray);
-          metaUpdater(collection);
-
-          return [...newList];
-        });
-      }
-    });
-  }
-
-  onMount(() => {
-    setNavStore('list', 'ref', listSection);
-    listSection.scrollIntoView();
-    listSection.scrollTo(0, 0);
-    setNavStore('home', 'state', false);
-  });
-  createEffect(() => {
-    if (localSortOrder() === 'modified' && showSortMenu()) {
-      initSortable();
-    } else {
-      sortableRef?.destroy();
-      sortableRef = undefined;
+    if (
+      store.list.type === "collection" &&
+      !store.list.reservedCollections.includes(store.list.id) &&
+      (store.config.sortBy !== "modified" || store.config.sortOrder === "asc")
+    ) {
+      source = sortCollection(
+        source,
+        store.config.sortBy,
+        store.config.sortOrder,
+      );
     }
+
+    return source || [];
+  };
+
+  const filteredItems = () => {
+    const rawQuery = searchQuery().trim();
+    if (!rawQuery) return store.list.list as TrackItem[];
+
+    const source = getSourceItems();
+
+    const query = normalizeText(rawQuery);
+
+    return source.filter((item) => {
+      if (!item) return false;
+      return (
+        normalizeText(item.title).includes(query) ||
+        normalizeText(item.author).includes(query)
+      );
+    });
+  };
+
+  onSettled(() => {
+    setStore((s) => {
+      s.nav.list.ref = listSection;
+    });
+    listSection.scrollIntoView();
   });
+
   onCleanup(() => {
-    sortableRef?.destroy();
-    sortableRef = undefined;
+    if (store.list.id) {
+      setDrawer("lastList", {
+        id: store.list.id,
+        type:
+          store.list.type === "playlists"
+            ? "playlist"
+            : store.list.type === "channels"
+              ? "channel"
+              : store.list.type,
+        shared: store.list.isShared,
+      });
+    }
+    resetList();
   });
 
+  const MarkBar = () => {
+    const currentList = () =>
+      searchQuery().trim() ? filteredItems() : getSourceItems();
 
-  const MarkBar = () => (
-    <div class="markBar">
-      <i
-        aria-label={t('list_mark_all')}
-        class={'ri-checkbox-multiple-fill'}
-        onclick={() => {
-          if (markList().length === listStore.list.length)
-            setMarkList([]);
-          else
-            setMarkList(listStore.list.map(v => v.id));
-        }}
-      ></i>
-      <Show when={markList().length}>
-        <Show when={listStore.type === 'collection'}>
-          <i
-            aria-label={t('list_remove_marked')}
-            class="ri-indeterminate-circle-line"
-            onclick={() => {
-              removeFromCollection(listStore.name, markList());
-            }}
-          ></i>
-        </Show>
+    // Every local collection is removable, including the reserved ones. Shared
+    // views and the virtual discovery feed have nothing to remove from.
+    const canRemoveFrom = () =>
+      store.list.type === "collection" &&
+      !store.list.isShared &&
+      store.list.id !== DISCOVERY_COLLECTION;
+
+    return (
+      <div class="markBar">
         <i
-          aria-label={t('list_enqueue_marked')}
-          class="ri-list-check-2"
-          onclick={() => {
-
-            const listToEnqueue = markList().map(id => listStore.list.find(v => v.id === id)).filter(Boolean) as CollectionItem[];
-
-            if (listToEnqueue.length) {
-              addToQueue(listToEnqueue);
-              setNavStore('queue', 'state', true);
-            }
-
+          aria-label={t("list_mark_all")}
+          class={"ri-checkbox-multiple-fill"}
+          onClick={() => {
+            const items = currentList();
+            if (markList().length === items.length && items.length > 0)
+              setMarkList([]);
+            else setMarkList(items.map((v) => v.id));
           }}
         ></i>
 
-        <i aria-label={t('collection_selector_add_to')}>
-          <CollectionSelector data={markList().map(id => listStore.list.find(v => v.id === id)).filter(Boolean) as CollectionItem[]
-          } />
-        </i>
-      </Show>
-    </div >
+        <Show when={canRemoveFrom()}>
+          <i
+            aria-label={t("list_remove_marked")}
+            class="ri-indeterminate-circle-line"
+            onClick={() => {
+              removeFromCollection(store.list.id, markList());
+              setMarkList([]);
+            }}
+          ></i>
+        </Show>
+
+        <Show when={markList().length}>
+          <span>{markList().length}</span>
+          <i
+            aria-label={t("list_enqueue_marked")}
+            class="ri-list-check-2"
+            onClick={() => {
+              const allSource = getSourceItems();
+              const listToEnqueue = markList()
+                .map((id) => allSource.find((v) => v.id === id))
+                .filter(Boolean) as TrackItem[];
+
+              if (listToEnqueue.length) {
+                setStore((s) => {
+                  s.queue.history = [];
+                });
+                addToQueue(listToEnqueue);
+                openSubView("queue");
+              }
+            }}
+          ></i>
+
+          <i aria-label={t("collection_selector_add_to")}>
+            <CollectionSelector
+              data={
+                markList()
+                  .map((id) => getSourceItems().find((v) => v.id === id))
+                  .filter(Boolean) as TrackItem[]
+              }
+            />
+          </i>
+        </Show>
+      </div>
+    );
+  };
+
+  const SearchInput = () => (
+    <input
+      ref={(el) => setTimeout(() => el?.focus(), 10)}
+      autofocus
+      type="text"
+      class="listSearchInput"
+      placeholder="Search within List"
+      value={searchQuery()}
+      onInput={(e) => {
+        setSearchQuery(e.currentTarget.value);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          setIsSearching(false);
+          setSearchQuery("");
+        }
+      }}
+    />
+  );
+
+  const renderResults = () => (
+    <Results
+      items={filteredItems()}
+      draggable={
+        showSortable() &&
+        localSortBy() === "modified" &&
+        !store.list.reservedCollections.includes(store.list.id) &&
+        !isSearching()
+      }
+      mark={{
+        mode: markMode,
+        set: (id: string) => {
+          setMarkList((prev) =>
+            prev.includes(id)
+              ? prev.filter((item) => item !== id)
+              : [...prev, id],
+          );
+        },
+        get: (id: string) => markList().includes(id),
+      }}
+    />
   );
 
   return (
-    <section ref={listSection} id="listSection">
-      <header>
-        <Show
-          when={!markMode()}
-          fallback={<MarkBar />}>
-          <p
-            onclick={() => setShowStreamsNumber(!showStreamsNumber())}
-            id="listTitle"
-          >{
-              showStreamsNumber() ?
-                t('list_streams_count', listStore.length.toString()) :
-                listStore.name
-            }</p>
-        </Show>
-
+    <section
+      ref={listSection}
+      id="listSection"
+      class={{
+        "album-section": isAlbum(),
+      }}
+    >
+      <header class="sticky-bar">
+        <HeaderNav
+          title={
+            <Show when={!markMode()} fallback={<MarkBar />}>
+              <Show when={!isSearching()} fallback={<SearchInput />}>
+                <p
+                  onClick={() =>
+                    setStore((s) => {
+                      s.list.showStreamsNumber = !s.list.showStreamsNumber;
+                    })
+                  }
+                  id="listTitle"
+                >
+                  {store.list.showStreamsNumber
+                    ? t(
+                        "list_streams_count",
+                        (
+                          store.list.length ||
+                          store.list.list?.length ||
+                          0
+                        ).toString(),
+                      )
+                    : store.list.name}
+                </p>
+              </Show>
+            </Show>
+          }
+          extra={
+            <Show when={!markMode()} fallback={<MarkBar />}>
+              <Show when={isSearching()}>
+                <SearchInput />
+              </Show>
+            </Show>
+          }
+        />
 
         <div class="right-group">
           <i
-            aria-label={t('list_mark_mode')}
-            aria-checked={markMode()}
-            class={markMode() ? 'ri-checkbox-fill' : 'ri-checkbox-line'}
-            onclick={() => {
-              setMarkMode(!markMode());
-              if (!markMode())
-                setMarkList([]);
+            aria-label={t("nav_search")}
+            class={isSearching() ? "ri-close-line" : "ri-search-2-line"}
+            onClick={() => {
+              const next = !isSearching();
+              setIsSearching(next);
+              if (!next) setSearchQuery("");
             }}
           ></i>
           <i
-            aria-label={t('close')}
-            class="ri-close-large-line"
-            onclick={resetList}
+            aria-label={t("list_mark_mode")}
+            aria-checked={markMode() ? "true" : "false"}
+            class={markMode() ? "ri-checkbox-fill" : "ri-checkbox-line"}
+            onClick={() => {
+              const next = !markMode();
+              setMarkMode(next);
+              if (!next) setMarkList([]);
+            }}
           ></i>
         </div>
-        <Dropdown toggleSort={() => setShowSortMenu(!showSortMenu())} />
+        <Dropdown />
       </header>
 
-
-      <Show when={showSortMenu()}>
-        <span>
-          <label for="sortMenu">{t('list_sort_order')} :</label>
-          <select id="sortMenu" onchange={(e) => {
-            const newSortOrder = e.target.value as SortOrder;
-            setLocalSortOrder(newSortOrder);
-            setConfig('sortOrder', newSortOrder);
-            fetchCollection(listStore.id);
-          }} value={localSortOrder()}>
-            <option value="modified">{t('list_sort_modified')}</option>
-            <option value="name">{t('list_sort_name')}</option>
-            <option value="artist">{t('list_sort_artist')}</option>
-            <option value="duration">{t('list_sort_duration')}</option>
+      <Show
+        when={
+          store.list.type === "collection" &&
+          store.list.id &&
+          !store.list.reservedCollections.includes(store.list.id)
+        }
+      >
+        <span class="sortBar">
+          <label for="sortMenu">{t("list_sort_order")} :</label>
+          <select
+            id="sortMenu"
+            onChange={(e) => {
+              const newSortBy = e.target.value as SortBy;
+              setLocalSortBy(newSortBy);
+              setConfig("sortBy", newSortBy);
+              void fetchCollection(store.list.id, false, {
+                sortBy: newSortBy,
+                sortOrder: localSortOrder(),
+              });
+            }}
+          >
+            <option value="modified" selected={localSortBy() === "modified"}>
+              {t("list_sort_modified")}
+            </option>
+            <option value="name" selected={localSortBy() === "name"}>
+              {t("list_sort_name")}
+            </option>
+            <option value="artist" selected={localSortBy() === "artist"}>
+              {t("list_sort_artist")}
+            </option>
+            <option value="duration" selected={localSortBy() === "duration"}>
+              {t("list_sort_duration")}
+            </option>
           </select>
+          <Show
+            when={
+              localSortBy() === "modified" &&
+              !store.list.reservedCollections.includes(store.list.id)
+            }
+          >
+            <i
+              class={["ri-draggable", { active: showSortable() }]}
+              onClick={() => setShowSortable(!showSortable())}
+            ></i>
+          </Show>
+          <i
+            class={localSortOrder() === "asc" ? "ri-sort-asc" : "ri-sort-desc"}
+            onClick={() => {
+              const newOrder = localSortOrder() === "asc" ? "desc" : "asc";
+              setConfig("sortOrder", newOrder);
+              setLocalSortOrder(newOrder);
+              void fetchCollection(store.list.id, false, {
+                sortBy: localSortBy(),
+                sortOrder: newOrder,
+              });
+            }}
+          ></i>
         </span>
-
       </Show>
-      <Show when={listStore.name.startsWith('Artist') && listStore.artistAlbums?.length}>
-        <div class="albums-carousel">
-          <For each={listStore.artistAlbums}>
-            {(album) => (
-              <ListItem
-                title={album.title}
-                stats={album.subtitle}
-                thumbnail={generateImageUrl(getThumbIdFromLink(album.thumbnail), '')}
-                uploaderData={listStore.name.replace('Artist - ', '')}
-                url={`/playlist/${album.id}`}
-              />
-            )}
-          </For>
+
+      <Show
+        when={
+          store.list.artistAlbums.length > 0 || store.list.artistEps.length > 3
+        }
+      >
+        <div class="list-carousels">
+          <Show when={store.list.artistAlbums.length}>
+            <Carousel
+              items={store.list.artistAlbums}
+              renderItem={(album) => (
+                <ListItem
+                  name={album.name}
+                  year={album.year}
+                  img={album.img}
+                  author={album.author}
+                  id={album.id}
+                  type="album"
+                />
+              )}
+            />
+          </Show>
+
+          <Show when={store.list.artistEps.length > 3}>
+            <Carousel
+              items={store.list.artistEps}
+              renderItem={(album) => (
+                <ListItem
+                  name={album.name}
+                  year={album.year}
+                  img={album.img}
+                  author={album.author}
+                  id={album.id}
+                  type="album"
+                />
+              )}
+            />
+          </Show>
         </div>
       </Show>
 
-      <Show when={config.loadImage && listStore.name.startsWith('Album')}>
-        <img src={listStore.thumbnail.replace('w=360', 'w=720')} alt={listStore.name} class="list-thumbnail" />
+      <Show
+        when={
+          store.config.librarySections.featured &&
+          store.list.id === "favorites" &&
+          store.list.type === "collection"
+        }
+      >
+        <ArtistCarousel items={getSourceItems()} />
       </Show>
 
-      <Results
-        draggable={localSortOrder() === 'modified' && showSortMenu()}
-        mark={{
-          mode: markMode,
-          set: (id: string) => {
-            setMarkList((prev) =>
-              prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-            );
-          },
-          get: (id: string) => markList().includes(id)
-        }}
-      />
+      <Show when={isAlbum()} fallback={renderResults()}>
+        <div class="album-layout">
+          <Show when={store.config.loadImage}>
+            <img
+              src={generateImageUrl(store.list.img, "720")}
+              alt={store.list.name}
+              class="list-thumbnail"
+            />
+          </Show>
+          {renderResults()}
+        </div>
+      </Show>
     </section>
-  )
+  );
 }
