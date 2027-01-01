@@ -1,13 +1,22 @@
 **/node_modules
 .idea
 dist
+<<<<<<< HEAD
 .env
 .env.local
 .env.*.local
+=======
+package-lock.json
+bun.lock
+dist/
+.kilo/plans/
+.freebuff/
+>>>>>>> upstream/main
 
 # Local Netlify folder
 .netlify
 
+<<<<<<< HEAD
 # Google OAuth secrets
 docs/client_secret*.json
 client_secret*.json
@@ -23,3 +32,7 @@ backend/data/
 
 # Claude settings
 .claude/settings.local.json
+=======
+# Local scratch dumps and nested repositories
+/untracked/
+>>>>>>> upstream/main

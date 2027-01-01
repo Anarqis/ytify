@@ -11,6 +11,7 @@
   /* Defaults (Mobile) */
   inset: 0;
   width: 100%;
+<<<<<<< HEAD
   height: 100%; /* Full screen modal on mobile */
   transform: translateY(100%); /* Hidden by default */
   transition: transform var(--duration-normal) var(--ease-out-quart);
@@ -21,22 +22,45 @@
   &.active {
     transform: translateY(0);
   }
+=======
+  height: 100%;
+  position: relative;
+  overflow-y: auto;
+>>>>>>> upstream/main
 
   & * {
     z-index: 2;
   }
 
   & div.bg-pane {
+<<<<<<< HEAD
     background: oklch(from var(--accent-primary) 12% 0.03 h / 85%);
     -webkit-backdrop-filter: blur(40px);
     backdrop-filter: blur(40px);
+=======
+>>>>>>> upstream/main
     z-index: 1;
     position: absolute;
     inset: 0;
   }
 
+  /* Frost: the pane blurs the artwork and veils it with the bg tint. */
+  &.bg-frost div.bg-pane,
+  &.bg-frost-motion div.bg-pane {
+    background-color: hsl(from var(--onBg) h s l / 0.8);
+    backdrop-filter: blur(var(--size-px-1));
+  }
+
+  /* Blur: the pane softens the artwork with a gradient that becomes more opaque toward the bottom. */
+  &.bg-blur div.bg-pane,
+  &.bg-blur-motion div.bg-pane {
+    background: linear-gradient(to bottom, transparent 60%, var(--trueBg) 80%);
+    backdrop-filter: blur(var(--size-px-2));
+  }
+
   & div.bg-image {
     position: absolute;
+<<<<<<< HEAD
     inset: 0;
     background-image: var(--player-bg);
     background-repeat: no-repeat;
@@ -46,10 +70,28 @@
     transition: background-image var(--duration-slow) var(--ease-out-quart);
     z-index: 0;
     filter: saturate(1.2);
+=======
+    width: 100%;
+    height: 100%;
+    top: 0;
+    left: 0;
+    background-image: var(--player-bg);
+    background-repeat: no-repeat;
+    background-size: var(--player-bs, auto 100%);
+    background-position: var(--player-bp);
+    z-index: 0;
+>>>>>>> upstream/main
   }
 
-  header {
+  /* Only the motion backgrounds drive --player-bp, so only they smooth it. */
+  &.bg-frost-motion div.bg-image,
+  &.bg-blur-motion div.bg-image {
+    transition: background-position 0.3s ease;
+  }
+
+  > header {
     z-index: 3;
+<<<<<<< HEAD
     padding: var(--space-md);
     display: flex;
     justify-content: space-between;
@@ -86,18 +128,39 @@
     &.collapsed {
       transform: translateX(100%);
     }
+=======
+
+    .ri-more-2-fill {
+      margin: auto 0;
+      opacity: 1;
+    }
+  }
+
+  & i.on {
+    background-color: var(--text2);
+    color: var(--onBg2);
+    opacity: 1;
+>>>>>>> upstream/main
   }
 }
 
 #playerSection article {
   display: flex;
   flex-direction: column;
+<<<<<<< HEAD
   justify-content: flex-end; /* Bottom alignment for ease of reach */
   width: 100%;
   flex: 1;
   padding: var(--space-lg);
   margin: 0 auto;
   max-width: 600px; /* Constraint on large tablets */
+=======
+  justify-content: flex-end;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+>>>>>>> upstream/main
 
   button {
     background: none;
@@ -114,6 +177,7 @@
       color var(--duration-fast) var(--ease-out-quart);
   }
 
+<<<<<<< HEAD
   /* Vinyl-style album artwork */
   img {
     margin: 0 auto auto auto; /* Push to center-top */
@@ -149,6 +213,23 @@
     .player-controls-container {
       flex: 1;
       max-width: 400px;
+=======
+  img {
+    margin: 0 auto;
+    border-radius: var(--roundness);
+    box-shadow: var(--shadow-2);
+    width: auto;
+    max-width: 100%;
+    min-height: 0;
+    max-height: 100%;
+    flex: 0 1 auto;
+    object-fit: contain;
+  }
+
+  @media (orientation: landscape) {
+    .lyrics {
+      text-align: center;
+>>>>>>> upstream/main
     }
   }
 
@@ -159,6 +240,7 @@
 }
 
 .mediaDetails {
+<<<<<<< HEAD
   margin: var(--space-lg) 0;
   text-align: left; /* Ergonomic for thumb */
 
@@ -183,6 +265,35 @@
     margin-top: var(--space-xs);
     font-weight: 500;
   }
+=======
+  margin: var(--size-3) 0;
+
+  a {
+    display: block;
+    font-size: var(--size-4);
+    font-weight: var(--font-weight-6);
+    color: inherit;
+    text-decoration-color: inherit;
+    cursor: pointer;
+  }
+
+  p {
+    display: inline;
+    font-size: var(--size-3);
+
+    &.clickable {
+      cursor: pointer;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  @media (orientation: landscape) {
+    text-align: center;
+  }
+>>>>>>> upstream/main
 }
 
 .slider {
@@ -194,10 +305,14 @@
     height: 6px;
     transition: height var(--duration-fast);
 
+<<<<<<< HEAD
     &:hover {
       height: 10px;
     }
   }
+=======
+  margin-bottom: var(--size-2);
+>>>>>>> upstream/main
 
   div {
     display: flex;
@@ -205,10 +320,21 @@
     padding: 4px 0;
 
     p {
+<<<<<<< HEAD
       font-size: var(--font-size-xs);
       color: var(--text-muted);
       font-variant-numeric: tabular-nums;
       font-weight: 500;
+=======
+      font-size: var(--font-size-0);
+      letter-spacing: var(--font-letterspacing-2);
+      font-weight: var(--font-weight-7);
+      opacity: 0.8;
+    }
+
+    #fullDuration {
+      text-align: right;
+>>>>>>> upstream/main
     }
   }
 }
@@ -217,6 +343,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+<<<<<<< HEAD
   margin-bottom: var(--space-sm);
 
   > p {
@@ -240,6 +367,35 @@
         color: var(--text-primary);
       }
     }
+=======
+  flex-shrink: 0;
+
+  > p {
+    overflow: clip;
+    text-overflow: ellipsis;
+    white-space: normal;
+  }
+
+  .topShelf-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--size-1);
+    flex-shrink: 0;
+  }
+
+  .player-compact-toggle {
+    @media (orientation: portrait) {
+      display: none;
+    }
+  }
+
+  .right-group {
+    margin-right: 0;
+    margin-top: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--size-2);
+>>>>>>> upstream/main
   }
 }
 
@@ -265,6 +421,7 @@
     }
   }
 
+<<<<<<< HEAD
   /* Skip Buttons */
   i.ri-skip-back-fill,
   i.ri-skip-forward-fill {
@@ -293,12 +450,27 @@
     &:active {
       transform: scale(0.95);
     }
+=======
+  :last-child {
+    animation: var(--animation-slide-in-up) forwards;
+  }
+
+  button {
+    opacity: 0.9;
+    font-size: var(--font-size-4) !important;
+    font-weight: var(--font-weight-1) !important;
+  }
+
+  #playButton {
+    transform: scale(1.5);
+>>>>>>> upstream/main
   }
 }
 
 .bottomShelf {
   display: flex;
   justify-content: space-between;
+<<<<<<< HEAD
   align-items: center;
   margin-top: var(--space-md);
   margin-bottom: var(--space-xl); /* Space for home indicator */
@@ -318,10 +490,100 @@
     &.on {
       color: var(--accent-primary);
       background: oklch(from var(--accent-primary) l c h / 15%);
+=======
+  margin: var(--size-5) 0;
+
+  i {
+    font-size: var(--font-size-2) !important;
+    padding: 0 var(--size-2);
+    border-radius: var(--roundness);
+    opacity: 0.7;
+    font-weight: var(--font-weight-6);
+  }
+
+  select {
+    background: none;
+    width: calc(var(--size-8) + var(--size-2));
+    padding: 0;
+    margin: 0;
+    appearance: none;
+    opacity: 0.5;
+    font-size: var(--font-size-0);
+    letter-spacing: var(--font-letterspacing-2);
+    font-weight: var(--font-weight-6);
+  }
+
+  #volumeChanger {
+    text-align: right;
+  }
+}
+
+.lyrics {
+  aspect-ratio: 1;
+  flex: 1;
+  min-height: 0;
+  max-height: 100%;
+  max-width: 100%;
+  align-self: center;
+  background-color: var(--onBg);
+  border-radius: var(--roundness);
+  padding: 0 var(--size-3);
+  overflow-y: auto;
+
+  p {
+    margin: var(--size-5) 0;
+    font-size: var(--font-size-1);
+    opacity: 0.7;
+
+    &.seekable {
+      cursor: pointer;
+
+      &:hover {
+        opacity: 0.9;
+      }
+    }
+
+    &.active {
+      font-weight: var(--font-weight-6);
+      opacity: 1;
+>>>>>>> upstream/main
+    }
+  }
+
+  @media (orientation: portrait) {
+    aspect-ratio: unset;
+    width: calc(100% + var(--size-fluid-2) * 2);
+    max-width: none;
+    margin-inline: calc(0px - var(--size-fluid-2));
+    align-self: stretch;
+    border-radius: 0;
+  }
+
+  @media (orientation: landscape) {
+    aspect-ratio: unset;
+    width: calc(100% + var(--size-fluid-3) * 2);
+    max-width: none;
+    margin-inline: calc(0px - var(--size-fluid-3));
+    align-self: stretch;
+    border-radius: 0;
+    text-align: center;
+    padding: 0 var(--size-6);
+
+    p {
+      margin: var(--size-6) 0;
+      font-size: var(--font-size-4);
+      line-height: 1.4;
+      opacity: 0.55;
+
+      &.active {
+        font-size: var(--font-size-5);
+        opacity: 1;
+      }
     }
   }
 }
 
+<<<<<<< HEAD
 /* === TV MODE === */
 @media (min-width: 1921px) {
   #playerSection {
@@ -416,12 +678,40 @@
       text-shadow: 0 0 20px oklch(from var(--accent-primary) l c h / 40%);
     }
   }
+=======
+#playerSection .lyrics {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 18%,
+    black 82%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 18%,
+    black 82%,
+    transparent 100%
+  );
+}
+
+#playerSection:not(.bg-none) .lyrics {
+  background-color: rgb(from var(--onBg) r g b / 0.55);
+  backdrop-filter: blur(var(--size-px-2));
+}
+
+#playerSection.bg-none .lyrics {
+  background-color: transparent;
+>>>>>>> upstream/main
 }
 
 .watcher {
   video {
     width: 100%;
+    max-height: calc(100dvh - 10rem);
     aspect-ratio: 16/9;
+<<<<<<< HEAD
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-lg);
   }
@@ -429,6 +719,56 @@
   select {
     font-size: var(--font-size-sm) !important;
     width: 50%;
+=======
+    object-fit: contain;
+    border-radius: var(--roundness);
+
+    &[data-fit="cover"] {
+      object-fit: cover;
+    }
+
+    &::cue {
+      font-size: var(--font-size-2);
+      background-color: rgb(0 0 0 / 0.72);
+      color: #fff;
+      border-radius: var(--radius-1);
+    }
+  }
+
+  &:fullscreen {
+    display: flex;
+    flex-direction: column;
+    background-color: #000;
+    color: #fff;
+
+    video {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      height: 100%;
+      max-height: none;
+      aspect-ratio: auto;
+      border-radius: 0;
+    }
+
+    .watcher-controls {
+      padding: var(--size-2) var(--size-3);
+      background-color: rgb(0 0 0 / 0.75);
+      flex-shrink: 0;
+    }
+  }
+
+  .watcher-controls {
+    display: flex;
+    gap: var(--size-2);
+    align-items: center;
+  }
+
+  select {
+    font-size: var(--font-size-2) !important;
+    flex: 1;
+    min-width: 0;
+>>>>>>> upstream/main
     text-align: center;
     appearance: none;
     background: var(--bg-surface);
@@ -439,6 +779,7 @@
   }
 
   button {
+<<<<<<< HEAD
     font-size: var(--font-size-sm) !important;
     width: 50%;
     padding: var(--space-sm);
@@ -455,12 +796,20 @@
     }
   }
 
+=======
+    font-size: var(--font-size-2) !important;
+    flex: 1;
+    min-width: 0;
+  }
+
+>>>>>>> upstream/main
   p {
     font-size: var(--font-size-xs) !important;
     font-style: italic;
     color: var(--text-muted);
   }
 }
+<<<<<<< HEAD
 
 /* ============================================
    ENHANCED RESPONSIVE PLAYER STYLES
@@ -792,3 +1141,5 @@
     transition: none;
   }
 }
+=======
+>>>>>>> upstream/main
