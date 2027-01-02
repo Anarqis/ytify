@@ -1,16 +1,19 @@
 import { lazy, Show } from "solid-js";
-import './MiniPlayer.css';
-import { config } from "@lib/utils/config";
-import { LikeButton, MediaDetails, PlayButton, PlayNextButton } from "./MediaPartials";
-import { playerStore, setNavStore } from "@lib/stores";
-import { queueStore } from "@lib/stores/queue";
+import { store, setStore } from "@stores";
+import {
+  LikeButton,
+  MediaDetails,
+  PlayButton,
+  PlayNextButton,
+} from "./MediaPartials";
 
+const MediaArtwork = lazy(
+  () => import("@components/MediaPartials/MediaArtwork"),
+);
 
-const MediaArtwork = lazy(() => import('./MediaPartials/MediaArtwork'))
-
-export default function() {
-
+export default function () {
   return (
+<<<<<<< HEAD
     <div class='miniplayer' onclick={(e) => {
       if (!e.target.matches('button'))
         setNavStore('player', 'state', true);
@@ -18,13 +21,36 @@ export default function() {
     }>
       <progress value={(playerStore.currentTime / playerStore.fullDuration) || 0}></progress>
       <Show when={config.loadImage}>
+=======
+    <div
+      class="miniplayer"
+      onClick={(e) => {
+        const target = e.target as HTMLElement;
+        if (!target.closest("button")) {
+          setStore((s) => {
+            s.nav.player.state = true;
+          });
+          requestAnimationFrame(() => {
+            const leftPanel = document.querySelector(".left-panel");
+            leftPanel?.scrollIntoView({ behavior: "smooth" });
+          });
+        }
+      }}
+    >
+      <progress
+        value={(
+          store.player.currentTime / store.player.fullDuration || 0
+        ).toFixed(3)}
+      ></progress>
+      <Show when={store.config.loadImage}>
+>>>>>>> upstream/main
         <MediaArtwork />
       </Show>
       <MediaDetails />
       <PlayButton />
-      <Show when={queueStore.list.length} fallback={<LikeButton />}>
+      <Show when={store.queue.list.length} fallback={<LikeButton />}>
         <PlayNextButton />
       </Show>
     </div>
-  )
+  );
 }
